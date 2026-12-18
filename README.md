@@ -9,7 +9,7 @@ Ouvrir `generateur reperes.html` dans un navigateur (connexion requise uniquemen
 ### Fonctionnalités
 
 - **Bornes des axes** : `xmin`, `xmax`, `ymin`, `ymax` (validation : `xmin < xmax`, `ymin < ymax`).
-- **Subdivisions** : 1, 2, 4, 5 ou 10 sous-divisions par unité sur chaque axe.
+- **Unité & subdivisions** : pas des graduations principales personnalisable sur chaque axe (ex. 1, 2, 10, 0,5 — la virgule décimale française est acceptée), et 1, 2, 4, 5 ou 10 subdivisions de cette unité.
 - **Dimensions** : hauteur min / max en cm (contraintes respectées à l'impression), option repère orthonormé.
 - **Affichage** : quadrillage principal / secondaire, graduations chiffrées, noms des axes (x, y) et origine O, flèches, épaisseur des traits.
 - **Mode vidéoprojecteur** : plein écran, panneau masqué, contraste renforcé, fond blanc ou sombre (tableau noir), retour par `Échap` ou bouton discret.
