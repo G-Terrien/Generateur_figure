@@ -207,6 +207,15 @@
             <option value="3">Épaisse</option>
           </select>
         </div>
+        <div class="field">
+          <label for="fontSize">Taille de la police</label>
+          <select id="fontSize">
+            <option value="10">Petite (10)</option>
+            <option value="13" selected>Normale (13)</option>
+            <option value="16">Grande (16)</option>
+            <option value="20">Très grande (20)</option>
+          </select>
+        </div>
       </div>
     </fieldset>
 
@@ -260,7 +269,7 @@
 
   var ids = ["xmin","xmax","ymin","ymax","unitX","unitY","subX","subY","ortho",
              "showGridMajor","showGridMinor","showTicks","showLabels","arrows",
-             "thickness","pageFormat","copies"];
+             "thickness","fontSize","pageFormat","copies"];
   var els = {};
   ids.forEach(function (id) { els[id] = document.getElementById(id); });
 
@@ -323,6 +332,7 @@
     var subY = parseInt(els.subY.value, 10) || 1;
     var ortho = els.ortho.checked;
     var thickness = parseFloat(els.thickness.value);
+    var baseFont = parseFloat(els.fontSize.value) || 13;
 
     // Dimensions automatiques : la figure remplit au mieux une cellule A4
     // (portrait ou paysage) selon le nombre de repères par feuille.
@@ -435,7 +445,7 @@
       var tickLen = 6 * scaleFont;
       var gT = el("g", { stroke: axisColor, "stroke-width": Math.max(1.2, thickness2 - 0.5) });
       var gL = el("g", {
-        fill: labelColor, "font-size": 13 * scaleFont, "font-family": "Georgia, serif",
+        fill: labelColor, "font-size": baseFont * scaleFont, "font-family": "Georgia, serif",
         "text-anchor": "middle", stroke: haloColor, "stroke-width": 3,
         "paint-order": "stroke", "stroke-linejoin": "round"
       });
@@ -445,7 +455,7 @@
         if (px < pad - 1 || px > W - pad + 1) return;
         gT.appendChild(el("line", { x1: px, y1: axX - tickLen, x2: px, y2: axX + tickLen }));
         if (Math.abs(x) > 1e-9) {
-          var dy = (y0 === ymin && y0 !== 0) ? -(tickLen + 5 * scaleFont) : tickLen + 11 * scaleFont;
+          var dy = (y0 === ymin && y0 !== 0) ? -(tickLen + 4 * scaleFont) : tickLen + (baseFont - 2) * scaleFont;
           gL.appendChild(el("text", { x: px, y: axX + dy }, fmt(x.toFixed(decX)).replace(".", ",")));
         }
       });
@@ -455,7 +465,7 @@
         gT.appendChild(el("line", { x1: axY - tickLen, y1: py, x2: axY + tickLen, y2: py }));
         if (Math.abs(y) > 1e-9) {
           var dx = (x0 === xmin && x0 !== 0) ? tickLen + 4*scaleFont : -(tickLen + 4*scaleFont);
-          gL.appendChild(el("text", { x: axY + dx, y: py + 4.5*scaleFont,
+          gL.appendChild(el("text", { x: axY + dx, y: py + baseFont * 0.35 * scaleFont,
             "text-anchor": (x0 === xmin && x0 !== 0) ? "start" : "end" },
             fmt(y.toFixed(decY)).replace(".", ",")));
         }
@@ -467,7 +477,7 @@
     // --- Noms des axes et origine ---
     if (els.showLabels.checked) {
       var gN = el("g", {
-        fill: labelColor, "font-size": 16 * scaleFont,
+        fill: labelColor, "font-size": (baseFont + 3) * scaleFont,
         "font-family": "Georgia, serif", "font-style": "italic",
         stroke: haloColor, "stroke-width": 3, "paint-order": "stroke", "stroke-linejoin": "round"
       });

@@ -10,7 +10,7 @@ Ouvrir `generateur reperes.html` dans un navigateur (connexion requise uniquemen
 
 - **Bornes des axes** : `xmin`, `xmax`, `ymin`, `ymax` (validation : `xmin < xmax`, `ymin < ymax`).
 - **Unité & subdivisions** : pas des graduations principales personnalisable sur chaque axe (ex. 1, 2, 10, 0,5 — la virgule décimale française est acceptée), et 1, 2, 4, 5 ou 10 subdivisions de cette unité.
-- **Affichage** : quadrillage principal / secondaire, graduations chiffrées, noms des axes (x, y) et origine O, flèches, épaisseur des traits.
+- **Affichage** : quadrillage principal / secondaire, graduations chiffrées, noms des axes (x, y) et origine O, flèches, épaisseur des traits, taille de la police des graduations (10 à 20).
 - **Repères par feuille** : 1, 2, 3, 4 ou 6 repères par A4, en portrait ou paysage, à l'impression comme à l'export PDF. Les dimensions en cm s'adaptent automatiquement pour remplir au mieux la page (l'option orthonormé préserve les proportions ; décochée, la figure remplit toute la cellule).
 - **Mode vidéoprojecteur** : plein écran, panneau masqué, contraste renforcé, fond blanc ou sombre (tableau noir), retour par `Échap` ou bouton discret.
 - **Molettes de taille des axes** : deux curseurs (30 % → 300 %) étirent indépendamment les abscisses et les ordonnées — le repère est recalculé, donc seul l'axe concerné s'agrandit (chiffres et épaisseurs inchangés). Disponibles dans l'éditeur comme en vidéoprojecteur ; sans effet sur l'impression et le PDF, qui gardent les dimensions automatiques.
