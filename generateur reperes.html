@@ -8,52 +8,67 @@
 <script src="https://cdn.jsdelivr.net/npm/svg2pdf.js@2.2.3/dist/svg2pdf.umd.min.js"></script>
 <style>
   :root {
-    --bg: #f4f6f8;
+    /* Charte LaTeX : mycyan (rgb 0,0.83,0.9) et myyellow (rgb 1,1,0.8) */
+    --mycyan: #00d4e6;
+    --mycyan-dark: #00b6c6;
+    --myyellow: #ffffcc;
+    --blue: #0000c8;
+    --red: #cc0000;
+    --gray: #808080;
+    --bg: #ffffff;
     --panel: #ffffff;
-    --border: #d8dde3;
-    --text: #1f2937;
-    --muted: #6b7280;
-    --accent: #1d4ed8;
-    --accent-hover: #1e40af;
+    --border: #b9bec4;
+    --text: #000000;
+    --muted: #595959;
+    --accent: #00d4e6;
+    --accent-hover: #00b6c6;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; height: 100%; font-family: "Latin Modern Roman", "CMU Serif", Georgia, "Times New Roman", serif; background: var(--bg); color: var(--text); }
   .app { display: flex; height: 100vh; overflow: hidden; }
   /* ---------- Panneau de contrôle ---------- */
   .panel { width: 340px; min-width: 340px; background: var(--panel); border-right: 1px solid var(--border); overflow-y: auto; padding: 18px 20px 40px; }
-  .panel h1 { font-size: 1.25rem; margin: 0 0 4px; color: var(--accent); }
-  .panel .subtitle { font-size: .85rem; color: var(--muted); margin-bottom: 18px; }
-  fieldset { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px 14px; margin: 0 0 14px; }
-  legend { font-weight: 600; font-size: .85rem; padding: 0 6px; color: var(--accent); }
+  .panel .titlebox {
+    background: var(--myyellow); border: 2px solid var(--mycyan);
+    border-radius: 10px; box-shadow: 3px 3px 0 rgba(0,0,0,.2);
+    padding: 10px 14px; margin: 4px 2px 16px; text-align: center;
+  }
+  .panel h1 { font-size: 1.2rem; margin: 0; color: #000; font-weight: bold; }
+  .panel .subtitle { font-size: .85rem; color: #000; margin: 4px 0 0; font-weight: normal; }
+  .panel .author { font-size: .8rem; color: var(--mycyan); font-weight: bold; margin: 4px 0 0; }
+  .panel .year { font-size: .75rem; color: var(--gray); }
+  fieldset { border: 2px solid var(--mycyan); border-radius: 10px; padding: 12px 14px 14px; margin: 0 0 14px; background: #fff; box-shadow: 3px 3px 0 rgba(0,0,0,.2); }
+  legend { font-weight: bold; font-size: .85rem; padding: 0 8px; color: #000; background: var(--myyellow); border-radius: 4px; }
   .row { display: flex; gap: 10px; margin-bottom: 8px; }
   .row:last-child { margin-bottom: 0; }
   .field { flex: 1; display: flex; flex-direction: column; }
   .field label { font-size: .78rem; color: var(--muted); margin-bottom: 3px; }
   input[type="number"], select {
     padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px;
-    font-size: .9rem; background: #fff; color: var(--text); width: 100%;
+    font-size: .9rem; background: #fff; color: #000; width: 100%;
   }
-  input[type="number"]:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  input:focus, select:focus { outline: 2px solid var(--mycyan); outline-offset: -1px; }
   .check { display: flex; align-items: center; gap: 8px; font-size: .85rem; margin-bottom: 7px; cursor: pointer; }
   .check:last-child { margin-bottom: 0; }
-  .check input { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+  .check input { accent-color: var(--mycyan); width: 15px; height: 15px; cursor: pointer; }
   .radio { display: flex; gap: 16px; margin-bottom: 8px; font-size: .85rem; }
   .btn {
     display: inline-block; width: 100%; padding: 10px 12px; margin-bottom: 8px;
-    background: var(--accent); color: #fff; border: none; border-radius: 8px;
+    background: var(--mycyan); color: #000; border: none; border-radius: 8px;
     font-size: .95rem; font-family: inherit; cursor: pointer;
   }
-  .btn:hover { background: var(--accent-hover); }
-  .btn.secondary { background: #e5e7eb; color: var(--text); }
-  .btn.secondary:hover { background: #d1d5db; }
+  .btn { box-shadow: 3px 3px 0 rgba(0,0,0,.2); font-weight: bold; color: #000; }
+  .btn:hover { background: var(--mycyan-dark); }
+  .btn.secondary { background: #fff; color: #000; border: 2px solid var(--mycyan); }
+  .btn.secondary:hover { background: var(--myyellow); }
   .hint { font-size: .75rem; color: var(--muted); margin-top: 2px; }
-  .error { color: #b91c1c; font-size: .8rem; margin: 4px 0 0; min-height: 1em; }
+  .error { color: var(--red); font-size: .8rem; margin: 4px 0 0; min-height: 1em; font-weight: bold; }
   /* ---------- Zone de prévisualisation ---------- */
   .preview { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px; overflow: auto; }
   .preview svg { background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.12); max-width: none; }
   .ruler { font-size: .78rem; color: var(--muted); margin-top: 6px; text-align: center; }
   .resizer { flex: 0 0 6px; cursor: col-resize; background: transparent; }
-  .resizer:hover, .resizer.active { background: var(--accent); }
+  .resizer:hover, .resizer.active { background: var(--mycyan); }
   body.projector .resizer { display: none; }
   #printSheet { display: none; }
   /* ---------- Impression : uniquement le(s) repère(s) ---------- */
@@ -98,7 +113,7 @@
     border-radius: 8px; border: 1px solid var(--border);
     background: rgba(255,255,255,.85); font-size: .8rem;
   }
-  .proj-slider input[type="range"] { width: 110px; accent-color: var(--accent); cursor: pointer; }
+  .proj-slider input[type="range"] { width: 110px; accent-color: var(--mycyan); cursor: pointer; }
   .proj-slider span:last-child { min-width: 42px; text-align: right; }
   .size-bar {
     position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
@@ -108,8 +123,8 @@
     box-shadow: 0 2px 8px rgba(0,0,0,.12);
   }
   .size-reset {
-    padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border);
-    background: #e5e7eb; font-size: .8rem; cursor: pointer; font-family: inherit;
+    padding: 6px 12px; border-radius: 8px; border: 2px solid var(--mycyan);
+    background: var(--myyellow); font-size: .8rem; cursor: pointer; font-family: inherit; font-weight: bold;
   }
   body.projector.darkmode .size-bar { background: rgba(20,20,20,.92); color: #eee; border-color: #444; }
   body.projector.darkmode .size-reset { background: #333; color: #eee; border-color: #555; }
@@ -124,8 +139,12 @@
 <body>
 <div class="app">
   <aside class="panel">
-    <h1>Repères cartésiens</h1>
-    <div class="subtitle">Générateur de repères vides — impression &amp; vidéoprojecteur</div>
+    <div class="titlebox">
+      <h1>Repères cartésiens</h1>
+      <div class="subtitle">Générateur de repères vides — impression &amp; vidéoprojecteur</div>
+      <div class="author">G. Terrien</div>
+      <div class="year" id="year"></div>
+    </div>
 
     <fieldset>
       <legend>Bornes des axes</legend>
@@ -652,6 +671,8 @@
   window.addEventListener("resize", function () {
     if (document.body.classList.contains("projector")) build();
   });
+
+  document.getElementById("year").textContent = new Date().getFullYear();
 
   build();
 })();

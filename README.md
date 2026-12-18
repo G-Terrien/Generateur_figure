@@ -26,3 +26,7 @@ Le repère est tracé en **SVG** : netteté parfaite au vidéoprojecteur, à l'i
 - Fichier unique `generateur reperes.html` (HTML + CSS + JavaScript intégrés).
 - Si 0 n'appartient pas à l'intervalle d'un axe, celui-ci est placé sur le bord du repère.
 - Export : `jsPDF` + `svg2pdf.js` chargés par CDN ; l'impression navigateur (`Ctrl+P`) est également calibrée via `@media print`.
+
+## Charte graphique
+
+L'interface reprend la charte des documents LaTeX : cadre `mycyan` (rgb 0, 0.83, 0.9), fonds `myyellow` (rgb 1, 1, 0.8), blocs façon `tcolorbox` (bordure cyan 2 pt, coins arrondis, ombre portée), erreurs en rouge, titre à la manière de `\MyTitle` (auteur en cyan, année en gris), corps en serif.
