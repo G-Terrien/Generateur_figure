@@ -230,9 +230,9 @@
     var span = Math.abs(xmax - xmin);
     var candidates = [10, 5, 2, 1, 0.5, 0.25, 0.1, 0.05, 0.02, 0.01];
     for (var i = 0; i < candidates.length; i++) {
-      if (span / candidates[i] <= 26) return candidates[i];
+      if (span / candidates[i] >= 8) return candidates[i];
     }
-    return span / 20;
+    return candidates[candidates.length - 1];
   }
 
   function niceTicks(start, end, step) {
