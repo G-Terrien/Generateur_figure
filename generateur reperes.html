@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Générateur de repères cartésiens</title>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/svg2pdf.js@2.2.3/dist/svg2pdf.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f6f8;
+    --panel: #ffffff;
+    --border: #d8dde3;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --accent: #1d4ed8;
+    --accent-hover: #1e40af;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; font-family: "Latin Modern Roman", "CMU Serif", Georgia, "Times New Roman", serif; background: var(--bg); color: var(--text); }
+  .app { display: flex; height: 100vh; overflow: hidden; }
+  /* ---------- Panneau de contrôle ---------- */
+  .panel { width: 340px; min-width: 340px; background: var(--panel); border-right: 1px solid var(--border); overflow-y: auto; padding: 18px 20px 40px; }
+  .panel h1 { font-size: 1.25rem; margin: 0 0 4px; color: var(--accent); }
+  .panel .subtitle { font-size: .85rem; color: var(--muted); margin-bottom: 18px; }
+  fieldset { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px 14px; margin: 0 0 14px; }
+  legend { font-weight: 600; font-size: .85rem; padding: 0 6px; color: var(--accent); }
+  .row { display: flex; gap: 10px; margin-bottom: 8px; }
+  .row:last-child { margin-bottom: 0; }
+  .field { flex: 1; display: flex; flex-direction: column; }
+  .field label { font-size: .78rem; color: var(--muted); margin-bottom: 3px; }
+  input[type="number"], select {
+    padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px;
+    font-size: .9rem; background: #fff; color: var(--text); width: 100%;
+  }
+  input[type="number"]:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .check { display: flex; align-items: center; gap: 8px; font-size: .85rem; margin-bottom: 7px; cursor: pointer; }
+  .check:last-child { margin-bottom: 0; }
+  .check input { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+  .radio { display: flex; gap: 16px; margin-bottom: 8px; font-size: .85rem; }
+  .btn {
+    display: inline-block; width: 100%; padding: 10px 12px; margin-bottom: 8px;
+    background: var(--accent); color: #fff; border: none; border-radius: 8px;
+    font-size: .95rem; font-family: inherit; cursor: pointer;
+  }
+  .btn:hover { background: var(--accent-hover); }
+  .btn.secondary { background: #e5e7eb; color: var(--text); }
+  .btn.secondary:hover { background: #d1d5db; }
+  .hint { font-size: .75rem; color: var(--muted); margin-top: 2px; }
+  .error { color: #b91c1c; font-size: .8rem; margin: 4px 0 0; min-height: 1em; }
+  /* ---------- Zone de prévisualisation ---------- */
+  .preview { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px; overflow: auto; }
+  .preview svg { background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.12); max-width: 100%; height: auto; }
+  .ruler { font-size: .78rem; color: var(--muted); margin-top: 6px; text-align: center; }
+  /* ---------- Mode vidéoprojecteur ---------- */
+  body.projector .app { display: block; }
+  body.projector .panel { display: none; }
+  body.projector .preview { height: 100vh; padding: 0; overflow: hidden; }
+  body.projector .ruler { display: none; }
+  body.projector .preview svg { box-shadow: none; max-height: 100vh; }
+  body.projector.darkmode .preview { background: #111; }
+  body.projector.darkmode svg { background: #111; }
+  .exit-btn {
+    position: fixed; top: 12px; right: 14px; z-index: 10; padding: 6px 12px;
+    background: rgba(255,255,255,.85); border: 1px solid var(--border); border-radius: 8px;
+    font-size: .8rem; cursor: pointer; opacity: 0; transition: opacity .3s; font-family: inherit;
+  }
+  body.projector .exit-btn { opacity: .35; }
+  body.projector .exit-btn:hover, body.projector .exit-btn:focus { opacity: 1; }
+  body.projector.darkmode .exit-btn { background: rgba(20,20,20,.85); color: #eee; border-color: #444; }
+  .proj-overlay {
+    position: fixed; bottom: 12px; right: 14px; z-index: 10; display: none; gap: 8px;
+  }
+  body.projector .proj-overlay { display: flex; }
+  .proj-overlay button {
+    padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: rgba(255,255,255,.85); font-size: .8rem; cursor: pointer; font-family: inherit; opacity: .35;
+  }
+  .proj-overlay button:hover { opacity: 1; }
+  body.projector.darkmode .proj-overlay button { background: rgba(20,20,20,.85); color: #eee; border-color: #444; }
+  @media (max-width: 760px) {
+    .app { flex-direction: column; }
+    .panel { width: 100%; min-width: 0; max-height: 55vh; border-right: none; border-bottom: 1px solid var(--border); }
+  }
+  /* ---------- Impression : uniquement le repère ---------- */
+  @media print {
+    body { background: #fff; }
+    .panel, .btn, .exit-btn, .proj-overlay, .ruler { display: none !important; }
+    .app { display: block; height: auto; }
+    .preview { padding: 0; overflow: visible; }
+    .preview svg { box-shadow: none; max-width: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="panel">
+    <h1>Repères cartésiens</h1>
+    <div class="subtitle">Générateur de repères vides — impression &amp; vidéoprojecteur</div>
+
+    <fieldset>
+      <legend>Bornes des axes</legend>
+      <div class="row">
+        <div class="field"><label for="xmin">x min</label><input type="number" id="xmin" step="any" value="-5"></div>
+        <div class="field"><label for="xmax">x max</label><input type="number" id="xmax" step="any" value="5"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="ymin">y min</label><input type="number" id="ymin" step="any" value="-4"></div>
+        <div class="field"><label for="ymax">y max</label><input type="number" id="ymax" step="any" value="4"></div>
+      </div>
+      <p class="error" id="boundsError"></p>
+      <div class="hint">Si 0 n'est pas dans l'intervalle, l'axe est placé sur le bord.</div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Subdivisions (par unité)</legend>
+      <div class="row">
+        <div class="field">
+          <label for="subX">Subdivisions X</label>
+          <select id="subX">
+            <option>1</option><option>2</option><option selected>4</option>
+            <option>5</option><option>10</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="subY">Subdivisions Y</label>
+          <select id="subY">
+            <option>1</option><option>2</option><option selected>4</option>
+            <option>5</option><option>10</option>
+          </select>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Dimensions (cm, pour l'impression)</legend>
+      <div class="row">
+        <div class="field"><label for="hMin">Hauteur min (cm)</label><input type="number" id="hMin" step="0.1" min="1" value="6"></div>
+        <div class="field"><label for="hMax">Hauteur max (cm)</label><input type="number" id="hMax" step="0.1" min="1" value="18"></div>
+      </div>
+      <p class="error" id="heightError"></p>
+      <label class="check"><input type="checkbox" id="ortho" checked> Repère orthonormé (unités égales)</label>
+      <div class="hint">À l'écran, la hauteur s'adapte entre min et max selon la fenêtre.</div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Affichage</legend>
+      <label class="check"><input type="checkbox" id="showGridMajor" checked> Quadrillage principal</label>
+      <label class="check"><input type="checkbox" id="showGridMinor" checked> Quadrillage secondaire</label>
+      <label class="check"><input type="checkbox" id="showTicks" checked> Graduations chiffrées</label>
+      <label class="check"><input type="checkbox" id="showLabels" checked> Noms des axes (x, y) et origine O</label>
+      <label class="check"><input type="checkbox" id="arrows" checked> Flèches aux extrémités</label>
+      <div class="row" style="margin-top:10px">
+        <div class="field">
+          <label for="thickness">Épaisseur des axes</label>
+          <select id="thickness">
+            <option value="1">Fine</option>
+            <option value="2" selected>Normale</option>
+            <option value="3">Épaisse</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="pageFormat">Format PDF</label>
+          <select id="pageFormat">
+            <option value="portrait" selected>A4 portrait</option>
+            <option value="landscape">A4 paysage</option>
+          </select>
+        </div>
+      </div>
+    </fieldset>
+
+    <button class="btn" id="btnProjector">Mode Vidéoprojecteur / Plein écran</button>
+    <button class="btn secondary" id="btnExportPdf">Exporter en PDF</button>
+    <button class="btn secondary" id="btnPrint">Imprimer</button>
+    <div class="hint">Échap pour quitter le mode vidéoprojecteur.</div>
+  </aside>
+
+  <main class="preview" id="preview">
+    <div>
+      <svg id="grid" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="ruler" id="ruler"></div>
+    </div>
+  </main>
+</div>
+
+<button class="exit-btn" id="btnExit" title="Revenir à l'éditeur (Échap)">← Éditeur</button>
+<div class="proj-overlay">
+  <button id="btnDark">Fond sombre</button>
+  <button id="btnLight">Fond blanc</button>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  var CM_TO_PX = 37.79527559055118; // 1 cm en px CSS (96 dpi)
+  var svg = document.getElementById("grid");
+  var preview = document.getElementById("preview");
+  var ruler = document.getElementById("ruler");
+
+  var ids = ["xmin","xmax","ymin","ymax","subX","subY","hMin","hMax","ortho",
+             "showGridMajor","showGridMinor","showTicks","showLabels","arrows",
+             "thickness","pageFormat"];
+  var els = {};
+  ids.forEach(function (id) { els[id] = document.getElementById(id); });
+
+  // ---------- Utilitaires SVG ----------
+  function el(name, attrs, text) {
+    var e = document.createElementNS(SVG_NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function fmt(v) {
+    if (Math.abs(v) < 1e-9) return "0";
+    var r = Math.round(v * 1e6) / 1e6;
+    return String(r).replace(".", ",");
+  }
+
+  function decimalsFor(xmin, xmax) {
+    var span = Math.abs(xmax - xmin);
+    if (span >= 20) return 0;
+    if (span >= 4) return 1;
+    return 2;
+  }
+
+  function tickStep(xmin, xmax) {
+    var span = Math.abs(xmax - xmin);
+    var candidates = [10, 5, 2, 1, 0.5, 0.25, 0.1, 0.05, 0.02, 0.01];
+    for (var i = 0; i < candidates.length; i++) {
+      if (span / candidates[i] <= 26) return candidates[i];
+    }
+    return span / 20;
+  }
+
+  function niceTicks(start, end, step) {
+    var out = [];
+    var first = Math.ceil(start / step - 1e-9) * step;
+    for (var v = first; v <= end + 1e-9; v += step) out.push(Math.round(v * 1e9) / 1e9);
+    return out;
+  }
+
+  // ---------- Construction du repère ----------
+  function build() {
+    var xmin = parseFloat(els.xmin.value), xmax = parseFloat(els.xmax.value);
+    var ymin = parseFloat(els.ymin.value), ymax = parseFloat(els.ymax.value);
+    var hMin = parseFloat(els.hMin.value), hMax = parseFloat(els.hMax.value);
+    var errB = document.getElementById("boundsError");
+    var errH = document.getElementById("heightError");
+    var ok = true;
+
+    errB.textContent = "";
+    errH.textContent = "";
+    if ([xmin,xmax,ymin,ymax].some(isNaN) || xmin >= xmax) {
+      errB.textContent = xmin >= xmax && !isNaN(xmin) && !isNaN(xmax)
+        ? "x min doit être strictement inférieur à x max." : "Valeurs numériques requises.";
+      ok = false;
+    }
+    if (isNaN(ymin) || isNaN(ymax) || ymin >= ymax) {
+      if (errB.textContent === "" && !isNaN(ymin) && !isNaN(ymax))
+        errB.textContent = "y min doit être strictement inférieur à y max.";
+      ok = false;
+    }
+    if (isNaN(hMin) || isNaN(hMax) || hMin < 1 || hMax < hMin) {
+      errH.textContent = "Hauteurs invalides : 1 ≤ min ≤ max (cm).";
+      ok = false;
+    }
+    if (!ok) return;
+
+    var subX = parseInt(els.subX.value, 10) || 1;
+    var subY = parseInt(els.subY.value, 10) || 1;
+    var ortho = els.ortho.checked;
+    var thickness = parseFloat(els.thickness.value);
+
+    // Hauteur (cm) contrainte entre min et max pour l'export ;
+    // à l'écran on cale la hauteur sur la fenêtre, bornée par min/max.
+    var vhCm = hMax;
+    var availH = window.innerHeight * 0.9 / CM_TO_PX;
+    if (ortho) {
+      // la hauteur dépend du rapport des bornes si on force les unités égales
+    }
+    var heightCm = Math.min(hMax, Math.max(hMin, Math.min(hMax, availH)));
+
+    // Calcul largeur : préserver les proportions
+    var spanX = xmax - xmin, spanY = ymax - ymin;
+    var widthCm, unitCm;
+    if (ortho) {
+      unitCm = heightCm / spanY;
+      widthCm = unitCm * spanX;
+    } else {
+      widthCm = heightCm * (spanX / spanY) * 1.15; // légère compensation de lisibilité
+    }
+    var W = widthCm * CM_TO_PX, H = heightCm * CM_TO_PX;
+
+    var projector = document.body.classList.contains("projector");
+    var dark = projector && document.body.classList.contains("darkmode");
+    var axisColor = dark ? "#f0f0f0" : "#111111";
+    var majorColor = dark ? "#8a8a8a" : "#9ca3af";
+    var minorColor = dark ? "#4a4a4a" : "#d1d5db";
+    var labelColor = dark ? "#f0f0f0" : "#111111";
+    var scaleFont = projector ? 1.5 : 1;
+    var thickness2 = projector ? thickness + 1 : thickness;
+
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("width", W);
+    svg.setAttribute("height", H);
+    svg.setAttribute("style", "background:" + (dark ? "#111" : "#fff"));
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+    var pad = 22 * scaleFont;
+    var plotW = W - 2 * pad, plotH = H - 2 * pad;
+    var ux = plotW / spanX, uy = plotH / spanY;
+    function X(x) { return pad + (x - xmin) * ux; }
+    function Y(y) { return H - pad - (y - ymin) * uy; }
+
+    // Origine des axes : 0 s'il est dans l'intervalle, sinon sur le bord.
+    var x0 = Math.min(Math.max(0, xmin), xmax);
+    var y0 = Math.min(Math.max(0, ymin), ymax);
+    var axX = Y(y0), axY = X(x0);
+
+    // --- Quadrillage ---
+    if (els.showGridMinor.checked) {
+      var sx = 1 / subX, sy = 1 / subY;
+      var xs = niceTicks(xmin, xmax, sx);
+      var ys = niceTicks(ymin, ymax, sy);
+      var g = el("g", { stroke: minorColor, "stroke-width": 0.6, "stroke-dasharray": "3,3" });
+      xs.forEach(function (x) {
+        if (Math.abs(x) < 1e-9) return;
+        g.appendChild(el("line", { x1: X(x), y1: pad, x2: X(x), y2: H - pad }));
+      });
+      ys.forEach(function (y) {
+        if (Math.abs(y) < 1e-9) return;
+        g.appendChild(el("line", { x1: pad, y1: Y(y), x2: W - pad, y2: Y(y) }));
+      });
+      svg.appendChild(g);
+    }
+    if (els.showGridMajor.checked) {
+      var stepX = tickStep(xmin, xmax), stepY = tickStep(ymin, ymax);
+      var g2 = el("g", { stroke: majorColor, "stroke-width": 0.9 });
+      niceTicks(xmin, xmax, stepX).forEach(function (x) {
+        if (Math.abs(x) < 1e-9) return;
+        g2.appendChild(el("line", { x1: X(x), y1: pad, x2: X(x), y2: H - pad }));
+      });
+      niceTicks(ymin, ymax, stepY).forEach(function (y) {
+        if (Math.abs(y) < 1e-9) return;
+        g2.appendChild(el("line", { x1: pad, y1: Y(y), x2: W - pad, y2: Y(y) }));
+      });
+      svg.appendChild(g2);
+    }
+
+    // --- Cadre discret (facultatif pour lisibilité hors 0) ---
+    // --- Axes ---
+    var arrow = els.arrows.checked;
+    var markerId = "arrowX";
+    if (arrow) {
+      var defs = el("defs", {});
+      var marker = el("marker", {
+        id: markerId, viewBox: "0 0 10 10", refX: 9, refY: 5,
+        markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse"
+      });
+      marker.appendChild(el("path", { d: "M0,0 L10,5 L0,10 z", fill: axisColor }));
+      defs.appendChild(marker);
+      svg.appendChild(defs);
+    }
+
+    var axAttrs = { stroke: axisColor, "stroke-width": thickness2 };
+    if (arrow) axAttrs["marker-end"] = "url(#" + markerId + ")";
+    var ax1 = el("line", Object.assign({ x1: pad, y1: axX, x2: W - pad + 6, y2: axX }, axAttrs));
+    var ax2 = el("line", Object.assign({ x1: axY, y1: H - pad, x2: axY, y2: pad - 6 }, axAttrs));
+    svg.appendChild(ax1);
+    svg.appendChild(ax2);
+
+    // --- Graduations chiffrées ---
+    if (els.showTicks.checked) {
+      var stepX2 = tickStep(xmin, xmax), stepY2 = tickStep(ymin, ymax);
+      var decX = decimalsFor(xmin, xmax), decY = decimalsFor(ymin, ymax);
+      var tickLen = 4 * scaleFont;
+      var gT = el("g", { stroke: axisColor, "stroke-width": Math.max(1, thickness2 - 0.5) });
+      var gL = el("g", { fill: labelColor, "font-size": 11 * scaleFont, "font-family": "Georgia, serif", "text-anchor": "middle" });
+
+      niceTicks(xmin, xmax, stepX2).forEach(function (x) {
+        var px = X(x);
+        if (px < pad - 1 || px > W - pad + 1) return;
+        gT.appendChild(el("line", { x1: px, y1: axX - tickLen, x2: px, y2: axX + tickLen }));
+        if (Math.abs(x) > 1e-9) {
+          var dy = (y0 === ymin && y0 !== 0) ? -6*scaleFont : 14*scaleFont;
+          gL.appendChild(el("text", { x: px, y: axX + dy }, fmt(x.toFixed(decX)).replace(".", ",")));
+        }
+      });
+      niceTicks(ymin, ymax, stepY2).forEach(function (y) {
+        var py = Y(y);
+        if (py < pad - 1 || py > H - pad + 1) return;
+        gT.appendChild(el("line", { x1: axY - tickLen, y1: py, x2: axY + tickLen, y2: py }));
+        if (Math.abs(y) > 1e-9) {
+          var dx = (x0 === xmin && x0 !== 0) ? 8*scaleFont : -8*scaleFont;
+          gL.appendChild(el("text", { x: axY + dx, y: py + 4*scaleFont,
+            "text-anchor": (x0 === xmin && x0 !== 0) ? "start" : "end" },
+            fmt(y.toFixed(decY)).replace(".", ",")));
+        }
+      });
+      svg.appendChild(gT);
+      svg.appendChild(gL);
+    }
+
+    // --- Noms des axes et origine ---
+    if (els.showLabels.checked) {
+      var gN = el("g", { fill: labelColor, "font-size": 15 * scaleFont,
+        "font-family": "Georgia, serif", "font-style": "italic" });
+      gN.appendChild(el("text", { x: W - pad - 2, y: axX - 8*scaleFont, "text-anchor": "end" }, "x"));
+      gN.appendChild(el("text", { x: axY + 8*scaleFont, y: pad + 6*scaleFont, "font-style": "italic" }, "y"));
+      if (x0 === 0 && y0 === 0) {
+        var t = el("text", { x: axY - 8*scaleFont, y: axX + 16*scaleFont,
+          "text-anchor": "end", "font-style": "italic" }, "O");
+        gN.appendChild(t);
+      }
+      svg.appendChild(gN);
+    }
+
+    // Éventuelle extension visuelle des axes vers l'extérieur du cadre
+    ruler.textContent = widthCm.toFixed(1) + " cm × " + heightCm.toFixed(1) +
+      " cm" + (ortho ? " — orthonormé" : "");
+  }
+
+  // ---------- Export PDF ----------
+  function exportPdf() {
+    build();
+    if (!svg.getAttribute("viewBox")) return;
+    var landscape = els.pageFormat.value === "landscape";
+    var doc = new window.jspdf.jsPDF({ orientation: landscape ? "landscape" : "portrait", unit: "cm", format: "a4" });
+    var pw = landscape ? 29.7 : 21, ph = landscape ? 21 : 29.7;
+    var W = parseFloat(svg.getAttribute("width")) / CM_TO_PX;
+    var H = parseFloat(svg.getAttribute("height")) / CM_TO_PX;
+    var scale = Math.min(1, (pw - 2) / W, (ph - 2) / H);
+    var w = W * scale, h = H * scale;
+    window.svg2pdf(svg, doc, { x: (pw - w) / 2, y: (ph - h) / 2, width: w, height: h });
+    doc.save("reperes.pdf");
+  }
+
+  // ---------- Mode vidéoprojecteur ----------
+  function toggleProjector(on) {
+    document.body.classList.toggle("projector", on);
+    if (on && document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(function () {});
+    } else if (!on && document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(function () {});
+    }
+    build();
+  }
+
+  document.getElementById("btnProjector").addEventListener("click", function () { toggleProjector(true); });
+  document.getElementById("btnExit").addEventListener("click", function () { toggleProjector(false); });
+  document.getElementById("btnDark").addEventListener("click", function () {
+    document.body.classList.toggle("darkmode", true); build();
+  });
+  document.getElementById("btnLight").addEventListener("click", function () {
+    document.body.classList.toggle("darkmode", false); build();
+  });
+  document.getElementById("btnExportPdf").addEventListener("click", exportPdf);
+  document.getElementById("btnPrint").addEventListener("click", function () { window.print(); });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && document.body.classList.contains("projector")) toggleProjector(false);
+  });
+
+  ids.forEach(function (id) {
+    els[id].addEventListener("input", build);
+    els[id].addEventListener("change", build);
+  });
+  window.addEventListener("resize", function () {
+    if (document.body.classList.contains("projector")) build();
+  });
+
+  build();
+})();
+</script>
+</body>
+</html>

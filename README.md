@@ -1,0 +1,26 @@
+# Generateur_figure
+
+Générateur de repères cartésiens vides personnalisables, prêts pour l'impression PDF et la projection en classe. Application web autonome : un seul fichier HTML, sans serveur.
+
+## Utilisation
+
+Ouvrir `generateur reperes.html` dans un navigateur (connexion requise uniquement pour l'export PDF, via CDN jsPDF + svg2pdf.js).
+
+### Fonctionnalités
+
+- **Bornes des axes** : `xmin`, `xmax`, `ymin`, `ymax` (validation : `xmin < xmax`, `ymin < ymax`).
+- **Subdivisions** : 1, 2, 4, 5 ou 10 sous-divisions par unité sur chaque axe.
+- **Dimensions** : hauteur min / max en cm (contraintes respectées à l'impression), option repère orthonormé.
+- **Affichage** : quadrillage principal / secondaire, graduations chiffrées, noms des axes (x, y) et origine O, flèches, épaisseur des traits.
+- **Mode vidéoprojecteur** : plein écran, panneau masqué, contraste renforcé, fond blanc ou sombre (tableau noir), retour par `Échap` ou bouton discret.
+- **Export PDF vectoriel** : A4 portrait ou paysage, repère centré, dimensions respectées.
+
+### Rendu
+
+Le repère est tracé en **SVG** : netteté parfaite au vidéoprojecteur, à l'impression et à tout niveau de zoom. Mise à jour instantanée à chaque modification des paramètres.
+
+## Détails techniques
+
+- Fichier unique `generateur reperes.html` (HTML + CSS + JavaScript intégrés).
+- Si 0 n'appartient pas à l'intervalle d'un axe, celui-ci est placé sur le bord du repère.
+- Export : `jsPDF` + `svg2pdf.js` chargés par CDN ; l'impression navigateur (`Ctrl+P`) est également calibrée via `@media print`.
