@@ -35,9 +35,7 @@
   }
   .panel h1 { font-size: 1.2rem; margin: 0; color: #000; font-weight: bold; }
   .panel .subtitle { font-size: .85rem; color: #000; margin: 4px 0 0; font-weight: normal; }
-  .panel .author { font-size: .8rem; color: var(--mycyan); font-weight: bold; margin: 4px 0 0; }
-  .panel .year { font-size: .75rem; color: var(--gray); }
-  fieldset { border: 2px solid var(--mycyan); border-radius: 10px; padding: 12px 14px 14px; margin: 0 0 14px; background: #fff; box-shadow: 3px 3px 0 rgba(0,0,0,.2); }
+    fieldset { border: 2px solid var(--mycyan); border-radius: 10px; padding: 12px 14px 14px; margin: 0 0 14px; background: #fff; box-shadow: 3px 3px 0 rgba(0,0,0,.2); }
   legend { font-weight: bold; font-size: .85rem; padding: 0 8px; color: #000; background: var(--myyellow); border-radius: 4px; }
   .row { display: flex; gap: 10px; margin-bottom: 8px; }
   .row:last-child { margin-bottom: 0; }
@@ -142,8 +140,6 @@
     <div class="titlebox">
       <h1>Repères cartésiens</h1>
       <div class="subtitle">Générateur de repères vides — impression &amp; vidéoprojecteur</div>
-      <div class="author">G. Terrien</div>
-      <div class="year" id="year"></div>
     </div>
 
     <fieldset>
@@ -671,8 +667,6 @@
   window.addEventListener("resize", function () {
     if (document.body.classList.contains("projector")) build();
   });
-
-  document.getElementById("year").textContent = new Date().getFullYear();
 
   build();
 })();
