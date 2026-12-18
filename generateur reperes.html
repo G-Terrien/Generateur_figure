@@ -93,6 +93,15 @@
   }
   .proj-overlay button:hover { opacity: 1; }
   body.projector.darkmode .proj-overlay button { background: rgba(20,20,20,.85); color: #eee; border-color: #444; }
+  .proj-slider {
+    display: flex; align-items: center; gap: 8px; padding: 4px 10px;
+    border-radius: 8px; border: 1px solid var(--border);
+    background: rgba(255,255,255,.85); font-size: .8rem; opacity: .55;
+  }
+  .proj-slider:hover { opacity: 1; }
+  .proj-slider input[type="range"] { width: 110px; accent-color: var(--accent); cursor: pointer; }
+  .proj-slider span:last-child { min-width: 42px; text-align: right; }
+  body.projector.darkmode .proj-slider { background: rgba(20,20,20,.85); color: #eee; border-color: #444; }
   @media (max-width: 760px) {
     .app { flex-direction: column; }
     .panel { width: 100% !important; min-width: 0; max-height: 55vh; border-right: none; border-bottom: 1px solid var(--border); }
@@ -146,14 +155,28 @@
     </fieldset>
 
     <fieldset>
-      <legend>Dimensions (cm, pour l'impression)</legend>
+      <legend>Repères par feuille (impression &amp; PDF)</legend>
       <div class="row">
-        <div class="field"><label for="hMin">Hauteur min (cm)</label><input type="text" inputmode="decimal" id="hMin" value="6"></div>
-        <div class="field"><label for="hMax">Hauteur max (cm)</label><input type="text" inputmode="decimal" id="hMax" value="18"></div>
+        <div class="field">
+          <label for="pageFormat">Format A4</label>
+          <select id="pageFormat">
+            <option value="portrait" selected>Portrait</option>
+            <option value="landscape">Paysage</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="copies">Repères par feuille</label>
+          <select id="copies">
+            <option value="1" selected>1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="6">6</option>
+          </select>
+        </div>
       </div>
-      <p class="error" id="heightError"></p>
-      <label class="check"><input type="checkbox" id="ortho" checked> Repère orthonormé (unités égales)</label>
-      <div class="hint">À l'écran, la hauteur s'adapte entre min et max selon la fenêtre.</div>
+      <label class="check"><input type="checkbox" id="ortho" checked> Repère orthonormé</label>
+      <div class="hint">Les dimensions en cm s'adaptent automatiquement pour remplir au mieux la feuille.</div>
     </fieldset>
 
     <fieldset>
@@ -170,25 +193,6 @@
             <option value="1">Fine</option>
             <option value="2" selected>Normale</option>
             <option value="3">Épaisse</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="pageFormat">Format PDF</label>
-          <select id="pageFormat">
-            <option value="portrait" selected>A4 portrait</option>
-            <option value="landscape">A4 paysage</option>
-          </select>
-        </div>
-      </div>
-      <div class="row">
-        <div class="field">
-          <label for="copies">Repères par feuille (impression &amp; PDF)</label>
-          <select id="copies">
-            <option value="1" selected>1</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-            <option value="6">6</option>
           </select>
         </div>
       </div>
@@ -212,9 +216,17 @@
 
 <button class="exit-btn" id="btnExit" title="Revenir à l'éditeur (Échap)">← Éditeur</button>
 <div class="proj-overlay">
-  <button id="btnZoomOut">Zoom −</button>
-  <button id="btnZoomReset">100 %</button>
-  <button id="btnZoomIn">Zoom +</button>
+  <div class="proj-slider">
+    <span>Abscisses&nbsp;X</span>
+    <input type="range" id="sizeX" min="30" max="300" step="5" value="100">
+    <span id="sizeXVal">100 %</span>
+  </div>
+  <div class="proj-slider">
+    <span>Ordonnées&nbsp;Y</span>
+    <input type="range" id="sizeY" min="30" max="300" step="5" value="100">
+    <span id="sizeYVal">100 %</span>
+  </div>
+  <button id="btnSizesReset">Réinitialiser</button>
   <button id="btnDark">Fond sombre</button>
   <button id="btnLight">Fond blanc</button>
 </div>
@@ -231,7 +243,7 @@
   var preview = document.getElementById("preview");
   var ruler = document.getElementById("ruler");
 
-  var ids = ["xmin","xmax","ymin","ymax","unitX","unitY","subX","subY","hMin","hMax","ortho",
+  var ids = ["xmin","xmax","ymin","ymax","unitX","unitY","subX","subY","ortho",
              "showGridMajor","showGridMinor","showTicks","showLabels","arrows",
              "thickness","pageFormat","copies"];
   var els = {};
@@ -270,13 +282,10 @@
     var parseFr = function (v) { return parseFloat(String(v).replace(",", ".")); };
     var xmin = parseFr(els.xmin.value), xmax = parseFr(els.xmax.value);
     var ymin = parseFr(els.ymin.value), ymax = parseFr(els.ymax.value);
-    var hMin = parseFr(els.hMin.value), hMax = parseFr(els.hMax.value);
     var errB = document.getElementById("boundsError");
-    var errH = document.getElementById("heightError");
     var ok = true;
 
     errB.textContent = "";
-    errH.textContent = "";
     if ([xmin,xmax,ymin,ymax].some(isNaN) || xmin >= xmax) {
       errB.textContent = xmin >= xmax && !isNaN(xmin) && !isNaN(xmax)
         ? "x min doit être strictement inférieur à x max." : "Valeurs numériques requises.";
@@ -285,10 +294,6 @@
     if (isNaN(ymin) || isNaN(ymax) || ymin >= ymax) {
       if (errB.textContent === "" && !isNaN(ymin) && !isNaN(ymax))
         errB.textContent = "y min doit être strictement inférieur à y max.";
-      ok = false;
-    }
-    if (isNaN(hMin) || isNaN(hMax) || hMin < 1 || hMax < hMin) {
-      errH.textContent = "Hauteurs invalides : 1 ≤ min ≤ max (cm).";
       ok = false;
     }
     var unitX = parseFr(els.unitX.value);
@@ -304,23 +309,23 @@
     var ortho = els.ortho.checked;
     var thickness = parseFloat(els.thickness.value);
 
-    // Hauteur (cm) contrainte entre min et max pour l'export ;
-    // à l'écran on cale la hauteur sur la fenêtre, bornée par min/max.
-    var vhCm = hMax;
-    var availH = window.innerHeight * 0.9 / CM_TO_PX;
-    if (ortho) {
-      // la hauteur dépend du rapport des bornes si on force les unités égales
-    }
-    var heightCm = Math.min(hMax, Math.max(hMin, Math.min(hMax, availH)));
-
-    // Calcul largeur : préserver les proportions
+    // Dimensions automatiques : la figure remplit au mieux une cellule A4
+    // (portrait ou paysage) selon le nombre de repères par feuille.
     var spanX = xmax - xmin, spanY = ymax - ymin;
-    var widthCm, unitCm;
+    var landscape = els.pageFormat.value === "landscape";
+    var pw = landscape ? 29.7 : 21, ph = landscape ? 21 : 29.7;
+    var nCopies = parseInt(els.copies.value, 10) || 1;
+    var lay = (LAYOUTS[nCopies] || [1, 1]);
+    var mCm = 1, gapCm = 1;
+    var cellW = (pw - 2 * mCm - (lay[0] - 1) * gapCm) / lay[0];
+    var cellH = (ph - 2 * mCm - (lay[1] - 1) * gapCm) / lay[1];
+    var widthCm, heightCm;
     if (ortho) {
-      unitCm = heightCm / spanY;
-      widthCm = unitCm * spanX;
+      widthCm = Math.min(cellW, cellH * (spanX / spanY));
+      heightCm = widthCm / (spanX / spanY);
     } else {
-      widthCm = heightCm * (spanX / spanY) * 1.15; // légère compensation de lisibilité
+      widthCm = cellW;
+      heightCm = cellH;
     }
     var W = widthCm * CM_TO_PX, H = heightCm * CM_TO_PX;
 
@@ -459,7 +464,7 @@
     // Éventuelle extension visuelle des axes vers l'extérieur du cadre
     ruler.textContent = widthCm.toFixed(1) + " cm × " + heightCm.toFixed(1) +
       " cm" + (ortho ? " — orthonormé" : "");
-    applyZoom();
+    applySizes();
   }
 
   // ---------- Export PDF ----------
@@ -543,7 +548,7 @@
       document.exitFullscreen().catch(function () {});
     }
     build();
-    applyZoom();
+    applySizes();
   }
 
   document.getElementById("btnProjector").addEventListener("click", function () { toggleProjector(true); });
@@ -561,33 +566,36 @@
   });
   window.addEventListener("beforeprint", fillPrintSheet);
 
-  // ---------- Zoom en mode vidéoprojecteur ----------
-  var zoom = 1;
-  function applyZoom() {
+  // ---------- Molettes de taille (mode vidéoprojecteur) ----------
+  var sizeX = document.getElementById("sizeX");
+  var sizeY = document.getElementById("sizeY");
+  var sizeXVal = document.getElementById("sizeXVal");
+  var sizeYVal = document.getElementById("sizeYVal");
+  function applySizes() {
     if (!document.body.classList.contains("projector")) {
       svg.style.width = "";
       svg.style.height = "";
       return;
     }
-    var w = parseFloat(svg.getAttribute("width")) || svg.viewBox.baseVal.width;
-    svg.style.width = (w * zoom) + "px";
-    svg.style.height = "auto";
+    var w = parseFloat(svg.getAttribute("width")) || 0;
+    var h = parseFloat(svg.getAttribute("height")) || 0;
+    svg.style.width = (w * sizeX.value / 100) + "px";
+    svg.style.height = (h * sizeY.value / 100) + "px";
     svg.style.maxWidth = "none";
   }
-  function setZoom(z) {
-    zoom = Math.min(5, Math.max(0.3, z));
-    applyZoom();
-  }
-  document.getElementById("btnZoomIn").addEventListener("click", function () { setZoom(zoom * 1.25); });
-  document.getElementById("btnZoomOut").addEventListener("click", function () { setZoom(zoom / 1.25); });
-  document.getElementById("btnZoomReset").addEventListener("click", function () { setZoom(1); });
-  preview.addEventListener("wheel", function (e) {
-    if (!document.body.classList.contains("projector")) return;
-    if (e.ctrlKey || e.metaKey) {
-      e.preventDefault();
-      setZoom(zoom * (e.deltaY < 0 ? 1.1 : 0.9));
-    }
-  }, { passive: false });
+  sizeX.addEventListener("input", function () {
+    sizeXVal.textContent = sizeX.value + " %";
+    applySizes();
+  });
+  sizeY.addEventListener("input", function () {
+    sizeYVal.textContent = sizeY.value + " %";
+    applySizes();
+  });
+  document.getElementById("btnSizesReset").addEventListener("click", function () {
+    sizeX.value = 100; sizeY.value = 100;
+    sizeXVal.textContent = "100 %"; sizeYVal.textContent = "100 %";
+    applySizes();
+  });
 
   // ---------- Largeur de l'éditeur ajustable ----------
   var resizer = document.getElementById("resizer");
