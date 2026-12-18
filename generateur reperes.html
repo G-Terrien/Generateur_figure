@@ -50,7 +50,7 @@
   .error { color: #b91c1c; font-size: .8rem; margin: 4px 0 0; min-height: 1em; }
   /* ---------- Zone de prévisualisation ---------- */
   .preview { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px; overflow: auto; }
-  .preview svg { background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.12); max-width: 100%; height: auto; }
+  .preview svg { background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.12); max-width: none; }
   .ruler { font-size: .78rem; color: var(--muted); margin-top: 6px; text-align: center; }
   .resizer { flex: 0 0 6px; cursor: col-resize; background: transparent; }
   .resizer:hover, .resizer.active { background: var(--accent); }
@@ -59,7 +59,7 @@
   /* ---------- Impression : uniquement le(s) repère(s) ---------- */
   @media print {
     body { background: #fff; }
-    .panel, .btn, .exit-btn, .proj-overlay, .ruler, .resizer { display: none !important; }
+    .panel, .btn, .exit-btn, .proj-overlay, .ruler, .resizer, .size-bar { display: none !important; }
     .app { display: none !important; }
     #printSheet {
       display: grid; gap: 0; width: 100%; height: 100vh;
@@ -72,7 +72,7 @@
   body.projector .panel { display: none; }
   body.projector .preview { height: 100vh; padding: 0; overflow: hidden; }
   body.projector .ruler { display: none; }
-  body.projector .preview svg { box-shadow: none; max-height: 100vh; }
+  body.projector .preview svg { box-shadow: none; max-width: none; }
   body.projector.darkmode .preview { background: #111; }
   body.projector.darkmode svg { background: #111; }
   .exit-btn {
@@ -96,12 +96,24 @@
   .proj-slider {
     display: flex; align-items: center; gap: 8px; padding: 4px 10px;
     border-radius: 8px; border: 1px solid var(--border);
-    background: rgba(255,255,255,.85); font-size: .8rem; opacity: .55;
+    background: rgba(255,255,255,.85); font-size: .8rem;
   }
-  .proj-slider:hover { opacity: 1; }
   .proj-slider input[type="range"] { width: 110px; accent-color: var(--accent); cursor: pointer; }
   .proj-slider span:last-child { min-width: 42px; text-align: right; }
-  body.projector.darkmode .proj-slider { background: rgba(20,20,20,.85); color: #eee; border-color: #444; }
+  .size-bar {
+    position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 12px; align-items: center; padding: 8px 12px;
+    background: rgba(255,255,255,.92); border: 1px solid var(--border);
+    border-radius: 10px; z-index: 10; font-size: .8rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,.12);
+  }
+  .size-reset {
+    padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: #e5e7eb; font-size: .8rem; cursor: pointer; font-family: inherit;
+  }
+  body.projector.darkmode .size-bar { background: rgba(20,20,20,.92); color: #eee; border-color: #444; }
+  body.projector.darkmode .size-reset { background: #333; color: #eee; border-color: #555; }
+  body.projector.darkmode .proj-slider { background: transparent; border-color: #444; }
   @media (max-width: 760px) {
     .app { flex-direction: column; }
     .panel { width: 100% !important; min-width: 0; max-height: 55vh; border-right: none; border-bottom: 1px solid var(--border); }
@@ -215,7 +227,7 @@
 </div>
 
 <button class="exit-btn" id="btnExit" title="Revenir à l'éditeur (Échap)">← Éditeur</button>
-<div class="proj-overlay">
+<div class="size-bar" id="sizeBar">
   <div class="proj-slider">
     <span>Abscisses&nbsp;X</span>
     <input type="range" id="sizeX" min="30" max="300" step="5" value="100">
@@ -226,7 +238,10 @@
     <input type="range" id="sizeY" min="30" max="300" step="5" value="100">
     <span id="sizeYVal">100 %</span>
   </div>
-  <button id="btnSizesReset">Réinitialiser</button>
+  <button id="btnSizesReset" class="size-reset">Réinitialiser</button>
+</div>
+
+<div class="proj-overlay">
   <button id="btnDark">Fond sombre</button>
   <button id="btnLight">Fond blanc</button>
 </div>
@@ -327,6 +342,11 @@
       widthCm = cellW;
       heightCm = cellH;
     }
+    // Molettes : étirement indépendant des abscisses / ordonnées (écran uniquement)
+    var fx = exporting ? 1 : (parseInt(sizeX.value, 10) || 100) / 100;
+    var fy = exporting ? 1 : (parseInt(sizeY.value, 10) || 100) / 100;
+    widthCm *= fx;
+    heightCm *= fy;
     var W = widthCm * CM_TO_PX, H = heightCm * CM_TO_PX;
 
     var projector = document.body.classList.contains("projector");
@@ -464,14 +484,15 @@
     // Éventuelle extension visuelle des axes vers l'extérieur du cadre
     ruler.textContent = widthCm.toFixed(1) + " cm × " + heightCm.toFixed(1) +
       " cm" + (ortho ? " — orthonormé" : "");
-    applySizes();
   }
 
   // ---------- Export PDF ----------
   var LAYOUTS = { 1: [1, 1], 2: [2, 1], 3: [3, 1], 4: [2, 2], 6: [3, 2] };
 
   async function exportPdf() {
+    exporting = true;
     build();
+    exporting = false;
     if (!svg.getAttribute("viewBox")) return;
     var s2p = (typeof window.svg2pdf === "function") ? window.svg2pdf
             : (window.svg2pdf && typeof window.svg2pdf.svg2pdf === "function") ? window.svg2pdf.svg2pdf
@@ -520,7 +541,9 @@
   // ---------- Impression de plusieurs repères ----------
   var printSheet = document.getElementById("printSheet");
   function fillPrintSheet() {
+    exporting = true;
     build();
+    exporting = false;
     if (!svg.getAttribute("viewBox")) return;
     var n = parseInt(els.copies.value, 10) || 1;
     var layout = LAYOUTS[n] || [1, 1];
@@ -537,6 +560,7 @@
       g.appendChild(clone);
       printSheet.appendChild(g);
     }
+    build();
   }
 
   // ---------- Mode vidéoprojecteur ----------
@@ -548,7 +572,6 @@
       document.exitFullscreen().catch(function () {});
     }
     build();
-    applySizes();
   }
 
   document.getElementById("btnProjector").addEventListener("click", function () { toggleProjector(true); });
@@ -566,35 +589,24 @@
   });
   window.addEventListener("beforeprint", fillPrintSheet);
 
-  // ---------- Molettes de taille (mode vidéoprojecteur) ----------
+  // ---------- Molettes de taille des axes ----------
+  var exporting = false;
   var sizeX = document.getElementById("sizeX");
   var sizeY = document.getElementById("sizeY");
   var sizeXVal = document.getElementById("sizeXVal");
   var sizeYVal = document.getElementById("sizeYVal");
-  function applySizes() {
-    if (!document.body.classList.contains("projector")) {
-      svg.style.width = "";
-      svg.style.height = "";
-      return;
-    }
-    var w = parseFloat(svg.getAttribute("width")) || 0;
-    var h = parseFloat(svg.getAttribute("height")) || 0;
-    svg.style.width = (w * sizeX.value / 100) + "px";
-    svg.style.height = (h * sizeY.value / 100) + "px";
-    svg.style.maxWidth = "none";
-  }
   sizeX.addEventListener("input", function () {
     sizeXVal.textContent = sizeX.value + " %";
-    applySizes();
+    build();
   });
   sizeY.addEventListener("input", function () {
     sizeYVal.textContent = sizeY.value + " %";
-    applySizes();
+    build();
   });
   document.getElementById("btnSizesReset").addEventListener("click", function () {
     sizeX.value = 100; sizeY.value = 100;
     sizeXVal.textContent = "100 %"; sizeYVal.textContent = "100 %";
-    applySizes();
+    build();
   });
 
   // ---------- Largeur de l'éditeur ajustable ----------
