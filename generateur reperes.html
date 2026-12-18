@@ -297,9 +297,10 @@
     var projector = document.body.classList.contains("projector");
     var dark = projector && document.body.classList.contains("darkmode");
     var axisColor = dark ? "#f0f0f0" : "#111111";
-    var majorColor = dark ? "#8a8a8a" : "#9ca3af";
-    var minorColor = dark ? "#4a4a4a" : "#d1d5db";
+    var majorColor = dark ? "#7a7a7a" : "#5f6b7a";
+    var minorColor = dark ? "#4f4f4f" : "#aab4c0";
     var labelColor = dark ? "#f0f0f0" : "#111111";
+    var haloColor = dark ? "#111111" : "#ffffff";
     var scaleFont = projector ? 1.5 : 1;
     var thickness2 = projector ? thickness + 1 : thickness;
 
@@ -325,7 +326,7 @@
       var sx = 1 / subX, sy = 1 / subY;
       var xs = niceTicks(xmin, xmax, sx);
       var ys = niceTicks(ymin, ymax, sy);
-      var g = el("g", { stroke: minorColor, "stroke-width": 0.6, "stroke-dasharray": "3,3" });
+      var g = el("g", { stroke: minorColor, "stroke-width": 0.8 });
       xs.forEach(function (x) {
         if (Math.abs(x) < 1e-9) return;
         g.appendChild(el("line", { x1: X(x), y1: pad, x2: X(x), y2: H - pad }));
@@ -338,7 +339,7 @@
     }
     if (els.showGridMajor.checked) {
       var stepX = tickStep(xmin, xmax), stepY = tickStep(ymin, ymax);
-      var g2 = el("g", { stroke: majorColor, "stroke-width": 0.9 });
+      var g2 = el("g", { stroke: majorColor, "stroke-width": 1.1 });
       niceTicks(xmin, xmax, stepX).forEach(function (x) {
         if (Math.abs(x) < 1e-9) return;
         g2.appendChild(el("line", { x1: X(x), y1: pad, x2: X(x), y2: H - pad }));
@@ -376,16 +377,20 @@
     if (els.showTicks.checked) {
       var stepX2 = tickStep(xmin, xmax), stepY2 = tickStep(ymin, ymax);
       var decX = decimalsFor(xmin, xmax), decY = decimalsFor(ymin, ymax);
-      var tickLen = 4 * scaleFont;
-      var gT = el("g", { stroke: axisColor, "stroke-width": Math.max(1, thickness2 - 0.5) });
-      var gL = el("g", { fill: labelColor, "font-size": 11 * scaleFont, "font-family": "Georgia, serif", "text-anchor": "middle" });
+      var tickLen = 6 * scaleFont;
+      var gT = el("g", { stroke: axisColor, "stroke-width": Math.max(1.2, thickness2 - 0.5) });
+      var gL = el("g", {
+        fill: labelColor, "font-size": 13 * scaleFont, "font-family": "Georgia, serif",
+        "text-anchor": "middle", stroke: haloColor, "stroke-width": 3,
+        "paint-order": "stroke", "stroke-linejoin": "round"
+      });
 
       niceTicks(xmin, xmax, stepX2).forEach(function (x) {
         var px = X(x);
         if (px < pad - 1 || px > W - pad + 1) return;
         gT.appendChild(el("line", { x1: px, y1: axX - tickLen, x2: px, y2: axX + tickLen }));
         if (Math.abs(x) > 1e-9) {
-          var dy = (y0 === ymin && y0 !== 0) ? -6*scaleFont : 14*scaleFont;
+          var dy = (y0 === ymin && y0 !== 0) ? -(tickLen + 5 * scaleFont) : tickLen + 11 * scaleFont;
           gL.appendChild(el("text", { x: px, y: axX + dy }, fmt(x.toFixed(decX)).replace(".", ",")));
         }
       });
@@ -394,8 +399,8 @@
         if (py < pad - 1 || py > H - pad + 1) return;
         gT.appendChild(el("line", { x1: axY - tickLen, y1: py, x2: axY + tickLen, y2: py }));
         if (Math.abs(y) > 1e-9) {
-          var dx = (x0 === xmin && x0 !== 0) ? 8*scaleFont : -8*scaleFont;
-          gL.appendChild(el("text", { x: axY + dx, y: py + 4*scaleFont,
+          var dx = (x0 === xmin && x0 !== 0) ? tickLen + 4*scaleFont : -(tickLen + 4*scaleFont);
+          gL.appendChild(el("text", { x: axY + dx, y: py + 4.5*scaleFont,
             "text-anchor": (x0 === xmin && x0 !== 0) ? "start" : "end" },
             fmt(y.toFixed(decY)).replace(".", ",")));
         }
@@ -406,8 +411,11 @@
 
     // --- Noms des axes et origine ---
     if (els.showLabels.checked) {
-      var gN = el("g", { fill: labelColor, "font-size": 15 * scaleFont,
-        "font-family": "Georgia, serif", "font-style": "italic" });
+      var gN = el("g", {
+        fill: labelColor, "font-size": 16 * scaleFont,
+        "font-family": "Georgia, serif", "font-style": "italic",
+        stroke: haloColor, "stroke-width": 3, "paint-order": "stroke", "stroke-linejoin": "round"
+      });
       gN.appendChild(el("text", { x: W - pad - 2, y: axX - 8*scaleFont, "text-anchor": "end" }, "x"));
       gN.appendChild(el("text", { x: axY + 8*scaleFont, y: pad + 6*scaleFont, "font-style": "italic" }, "y"));
       if (x0 === 0 && y0 === 0) {
