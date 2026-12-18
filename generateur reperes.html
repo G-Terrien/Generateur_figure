@@ -52,6 +52,21 @@
   .preview { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px; overflow: auto; }
   .preview svg { background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.12); max-width: 100%; height: auto; }
   .ruler { font-size: .78rem; color: var(--muted); margin-top: 6px; text-align: center; }
+  .resizer { flex: 0 0 6px; cursor: col-resize; background: transparent; }
+  .resizer:hover, .resizer.active { background: var(--accent); }
+  body.projector .resizer { display: none; }
+  #printSheet { display: none; }
+  /* ---------- Impression : uniquement le(s) repère(s) ---------- */
+  @media print {
+    body { background: #fff; }
+    .panel, .btn, .exit-btn, .proj-overlay, .ruler, .resizer { display: none !important; }
+    .app { display: none !important; }
+    #printSheet {
+      display: grid; gap: 0; width: 100%; height: 100vh;
+      align-items: center; justify-items: center;
+    }
+    #printSheet svg { width: 100%; height: 100%; background: #fff !important; }
+  }
   /* ---------- Mode vidéoprojecteur ---------- */
   body.projector .app { display: block; }
   body.projector .panel { display: none; }
@@ -80,15 +95,8 @@
   body.projector.darkmode .proj-overlay button { background: rgba(20,20,20,.85); color: #eee; border-color: #444; }
   @media (max-width: 760px) {
     .app { flex-direction: column; }
-    .panel { width: 100%; min-width: 0; max-height: 55vh; border-right: none; border-bottom: 1px solid var(--border); }
-  }
-  /* ---------- Impression : uniquement le repère ---------- */
-  @media print {
-    body { background: #fff; }
-    .panel, .btn, .exit-btn, .proj-overlay, .ruler { display: none !important; }
-    .app { display: block; height: auto; }
-    .preview { padding: 0; overflow: visible; }
-    .preview svg { box-shadow: none; max-width: none; }
+    .panel { width: 100% !important; min-width: 0; max-height: 55vh; border-right: none; border-bottom: 1px solid var(--border); }
+    .resizer { display: none; }
   }
 </style>
 </head>
@@ -172,6 +180,18 @@
           </select>
         </div>
       </div>
+      <div class="row">
+        <div class="field">
+          <label for="copies">Repères par feuille (impression &amp; PDF)</label>
+          <select id="copies">
+            <option value="1" selected>1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="6">6</option>
+          </select>
+        </div>
+      </div>
     </fieldset>
 
     <button class="btn" id="btnProjector">Mode Vidéoprojecteur / Plein écran</button>
@@ -179,6 +199,8 @@
     <button class="btn secondary" id="btnPrint">Imprimer</button>
     <div class="hint">Échap pour quitter le mode vidéoprojecteur.</div>
   </aside>
+
+  <div class="resizer" id="resizer" title="Glisser pour ajuster la largeur de l'éditeur"></div>
 
   <main class="preview" id="preview">
     <div>
@@ -190,9 +212,14 @@
 
 <button class="exit-btn" id="btnExit" title="Revenir à l'éditeur (Échap)">← Éditeur</button>
 <div class="proj-overlay">
+  <button id="btnZoomOut">Zoom −</button>
+  <button id="btnZoomReset">100 %</button>
+  <button id="btnZoomIn">Zoom +</button>
   <button id="btnDark">Fond sombre</button>
   <button id="btnLight">Fond blanc</button>
 </div>
+
+<div id="printSheet"></div>
 
 <script>
 (function () {
@@ -206,7 +233,7 @@
 
   var ids = ["xmin","xmax","ymin","ymax","unitX","unitY","subX","subY","hMin","hMax","ortho",
              "showGridMajor","showGridMinor","showTicks","showLabels","arrows",
-             "thickness","pageFormat"];
+             "thickness","pageFormat","copies"];
   var els = {};
   ids.forEach(function (id) { els[id] = document.getElementById(id); });
 
@@ -432,21 +459,79 @@
     // Éventuelle extension visuelle des axes vers l'extérieur du cadre
     ruler.textContent = widthCm.toFixed(1) + " cm × " + heightCm.toFixed(1) +
       " cm" + (ortho ? " — orthonormé" : "");
+    applyZoom();
   }
 
   // ---------- Export PDF ----------
-  function exportPdf() {
+  var LAYOUTS = { 1: [1, 1], 2: [2, 1], 3: [3, 1], 4: [2, 2], 6: [3, 2] };
+
+  async function exportPdf() {
     build();
     if (!svg.getAttribute("viewBox")) return;
+    var s2p = (typeof window.svg2pdf === "function") ? window.svg2pdf
+            : (window.svg2pdf && typeof window.svg2pdf.svg2pdf === "function") ? window.svg2pdf.svg2pdf
+            : null;
+    if (!window.jspdf || !window.jspdf.jsPDF || !s2p) {
+      alert("Impossible de charger les bibliothèques d'export PDF (jsPDF / svg2pdf).\nVérifiez la connexion internet puis rechargez la page.");
+      return;
+    }
     var landscape = els.pageFormat.value === "landscape";
     var doc = new window.jspdf.jsPDF({ orientation: landscape ? "landscape" : "portrait", unit: "cm", format: "a4" });
     var pw = landscape ? 29.7 : 21, ph = landscape ? 21 : 29.7;
     var W = parseFloat(svg.getAttribute("width")) / CM_TO_PX;
     var H = parseFloat(svg.getAttribute("height")) / CM_TO_PX;
-    var scale = Math.min(1, (pw - 2) / W, (ph - 2) / H);
+    var n = parseInt(els.copies.value, 10) || 1;
+    var layout = LAYOUTS[n] || [1, 1];
+    var cols = layout[0], rows = layout[1];
+    var m = 1, gap = 1;
+    var cellW = (pw - 2 * m - (cols - 1) * gap) / cols;
+    var cellH = (ph - 2 * m - (rows - 1) * gap) / rows;
+    var scale = Math.min(cellW / W, cellH / H);
     var w = W * scale, h = H * scale;
-    window.svg2pdf(svg, doc, { x: (pw - w) / 2, y: (ph - h) / 2, width: w, height: h });
+
+    // Retirer le halo des textes : non rendu en PDF (les lettres seraient mangées).
+    var haloGroups = svg.querySelectorAll('g[paint-order="stroke"]');
+    var haloStrokes = [];
+    for (var i = 0; i < haloGroups.length; i++) {
+      haloStrokes.push(haloGroups[i].getAttribute("stroke"));
+      haloGroups[i].setAttribute("stroke", "none");
+    }
+
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        if (r * cols + c >= n) break;
+        await s2p(svg, doc, {
+          x: m + c * (cellW + gap) + (cellW - w) / 2,
+          y: m + r * (cellH + gap) + (cellH - h) / 2,
+          width: w, height: h
+        });
+      }
+    }
+    for (var j = 0; j < haloGroups.length; j++)
+      haloGroups[j].setAttribute("stroke", haloStrokes[j]);
     doc.save("reperes.pdf");
+  }
+
+  // ---------- Impression de plusieurs repères ----------
+  var printSheet = document.getElementById("printSheet");
+  function fillPrintSheet() {
+    build();
+    if (!svg.getAttribute("viewBox")) return;
+    var n = parseInt(els.copies.value, 10) || 1;
+    var layout = LAYOUTS[n] || [1, 1];
+    printSheet.style.gridTemplateColumns = "repeat(" + layout[0] + ", 1fr)";
+    printSheet.style.gridTemplateRows = "repeat(" + layout[1] + ", 1fr)";
+    while (printSheet.firstChild) printSheet.removeChild(printSheet.firstChild);
+    for (var i = 0; i < n; i++) {
+      var clone = svg.cloneNode(true);
+      clone.removeAttribute("width");
+      clone.removeAttribute("height");
+      clone.removeAttribute("id");
+      var g = document.createElement("div");
+      g.className = "print-cell";
+      g.appendChild(clone);
+      printSheet.appendChild(g);
+    }
   }
 
   // ---------- Mode vidéoprojecteur ----------
@@ -458,6 +543,7 @@
       document.exitFullscreen().catch(function () {});
     }
     build();
+    applyZoom();
   }
 
   document.getElementById("btnProjector").addEventListener("click", function () { toggleProjector(true); });
@@ -469,7 +555,61 @@
     document.body.classList.toggle("darkmode", false); build();
   });
   document.getElementById("btnExportPdf").addEventListener("click", exportPdf);
-  document.getElementById("btnPrint").addEventListener("click", function () { window.print(); });
+  document.getElementById("btnPrint").addEventListener("click", function () {
+    fillPrintSheet();
+    window.print();
+  });
+  window.addEventListener("beforeprint", fillPrintSheet);
+
+  // ---------- Zoom en mode vidéoprojecteur ----------
+  var zoom = 1;
+  function applyZoom() {
+    if (!document.body.classList.contains("projector")) {
+      svg.style.width = "";
+      svg.style.height = "";
+      return;
+    }
+    var w = parseFloat(svg.getAttribute("width")) || svg.viewBox.baseVal.width;
+    svg.style.width = (w * zoom) + "px";
+    svg.style.height = "auto";
+    svg.style.maxWidth = "none";
+  }
+  function setZoom(z) {
+    zoom = Math.min(5, Math.max(0.3, z));
+    applyZoom();
+  }
+  document.getElementById("btnZoomIn").addEventListener("click", function () { setZoom(zoom * 1.25); });
+  document.getElementById("btnZoomOut").addEventListener("click", function () { setZoom(zoom / 1.25); });
+  document.getElementById("btnZoomReset").addEventListener("click", function () { setZoom(1); });
+  preview.addEventListener("wheel", function (e) {
+    if (!document.body.classList.contains("projector")) return;
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      setZoom(zoom * (e.deltaY < 0 ? 1.1 : 0.9));
+    }
+  }, { passive: false });
+
+  // ---------- Largeur de l'éditeur ajustable ----------
+  var resizer = document.getElementById("resizer");
+  var panel = document.querySelector(".panel");
+  var savedWidth = null;
+  try { savedWidth = window.localStorage.getItem("reperes.panelWidth"); } catch (e) {}
+  if (savedWidth) panel.style.width = savedWidth + "px";
+  resizer.addEventListener("pointerdown", function (e) {
+    e.preventDefault();
+    resizer.classList.add("active");
+    resizer.setPointerCapture(e.pointerId);
+  });
+  resizer.addEventListener("pointermove", function (e) {
+    if (!resizer.classList.contains("active")) return;
+    var w = Math.min(window.innerWidth * 0.7, Math.max(260, e.clientX));
+    panel.style.width = w + "px";
+  });
+  resizer.addEventListener("pointerup", function (e) {
+    if (!resizer.classList.contains("active")) return;
+    resizer.classList.remove("active");
+    try { window.localStorage.setItem("reperes.panelWidth", panel.style.width.replace("px", "")); } catch (err) {}
+  });
 
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && document.body.classList.contains("projector")) toggleProjector(false);
