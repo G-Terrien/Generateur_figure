@@ -8,6 +8,11 @@ Ouvrir `generateur reperes.html` dans un navigateur (connexion requise uniquemen
 
 ### Fonctionnalités
 
+- **Profils prédéfinis** : Fonctions (lycée), Géométrie repérée (O, I, J), Papier millimétré, Trame cahier 5×5, Recherche de fonction (repère vide) — un clic reconfigure tout ; toute modification manuelle repasse en « Personnalisé ».
+- **Points I et J** : représentation du repère (O, I, J) du cycle 4 et de seconde, avec cercles et étiquettes.
+- **Cadre** : option cadre autour de la figure (usage courant des figures fermées).
+- **Sauvegarde automatique** : tous les réglages sont conservés entre les sessions (localStorage).
+- **Export PNG** : en plus du PDF, pour l'insertion dans un document.
 - **Bornes des axes** : `xmin`, `xmax`, `ymin`, `ymax` (validation : `xmin < xmax`, `ymin < ymax`).
 - **Unité & subdivisions** : pas des graduations principales personnalisable sur chaque axe (ex. 1, 2, 10, 0,5 — la virgule décimale française est acceptée), et 1, 2, 4, 5 ou 10 subdivisions de cette unité.
 - **Affichage** : quadrillage principal / secondaire, graduations chiffrées, noms des axes (x, y) et origine O, flèches, épaisseur des traits, taille de la police des graduations (10 à 20).

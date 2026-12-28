@@ -143,6 +143,21 @@
     </div>
 
     <fieldset>
+      <legend>Profil prédéfini</legend>
+      <div class="field">
+        <label for="profile">Usage</label>
+        <select id="profile">
+          <option value="perso" selected>Personnalisé</option>
+          <option value="fonctions">Fonctions (lycée)</option>
+          <option value="geometrie">Géométrie repérée (O, I, J)</option>
+          <option value="millimetre">Papier millimétré</option>
+          <option value="cahier">Trame cahier 5×5</option>
+          <option value="recherche">Recherche de fonction (repère vide)</option>
+        </select>
+      </div>
+    </fieldset>
+
+    <fieldset>
       <legend>Bornes des axes</legend>
       <div class="row">
         <div class="field"><label for="xmin">x min</label><input type="text" inputmode="decimal" id="xmin" value="-5"></div>
@@ -213,6 +228,8 @@
       <label class="check"><input type="checkbox" id="showTicks" checked> Graduations chiffrées</label>
       <label class="check"><input type="checkbox" id="showLabels" checked> Noms des axes (x, y) et origine O</label>
       <label class="check"><input type="checkbox" id="arrows" checked> Flèches aux extrémités</label>
+      <label class="check"><input type="checkbox" id="showOIJ"> Points I et J du repère (O, I, J)</label>
+      <label class="check"><input type="checkbox" id="showFrame"> Cadre autour de la figure</label>
       <div class="row" style="margin-top:10px">
         <div class="field">
           <label for="thickness">Épaisseur des axes</label>
@@ -236,6 +253,7 @@
 
     <button class="btn" id="btnProjector">Mode Vidéoprojecteur / Plein écran</button>
     <button class="btn secondary" id="btnExportPdf">Exporter en PDF</button>
+    <button class="btn secondary" id="btnExportPng">Exporter en PNG</button>
     <button class="btn secondary" id="btnPrint">Imprimer</button>
     <div class="hint">Échap pour quitter le mode vidéoprojecteur.</div>
   </aside>
@@ -283,7 +301,7 @@
   var ruler = document.getElementById("ruler");
 
   var ids = ["xmin","xmax","ymin","ymax","unitX","unitY","subX","subY","ortho",
-             "showGridMajor","showGridMinor","showTicks","showLabels","arrows",
+             "showGridMajor","showGridMinor","showTicks","showLabels","arrows","showOIJ","showFrame",
              "thickness","fontSize","pageFormat","copies"];
   var els = {};
   ids.forEach(function (id) { els[id] = document.getElementById(id); });
@@ -431,7 +449,14 @@
       svg.appendChild(g2);
     }
 
-    // --- Cadre discret (facultatif pour lisibilité hors 0) ---
+    // --- Cadre ---
+    if (els.showFrame.checked) {
+      svg.appendChild(el("rect", {
+        x: pad, y: pad, width: plotW, height: plotH,
+        fill: "none", stroke: axisColor, "stroke-width": Math.max(1, thickness2 - 0.5)
+      }));
+    }
+
     // --- Axes ---
     var arrow = els.arrows.checked;
     var markerId = "arrowX";
@@ -504,6 +529,26 @@
         gN.appendChild(t);
       }
       svg.appendChild(gN);
+    }
+
+    // --- Points I et J du repère (O, I, J) ---
+    if (els.showOIJ.checked) {
+      var gIJ = el("g", { fill: axisColor, stroke: haloColor, "stroke-width": 3,
+        "paint-order": "stroke", "stroke-linejoin": "round", "font-family": "Georgia, serif" });
+      var rPt = 2.5 * scaleFont;
+      if (1 >= xmin - 1e-9 && 1 <= xmax + 1e-9) {
+        gIJ.appendChild(el("circle", { cx: X(1), cy: axX, r: rPt }));
+        gIJ.appendChild(el("text", { x: X(1), y: axX - 8 * scaleFont,
+          "text-anchor": "middle", "font-style": "italic",
+          "font-size": (baseFont + 3) * scaleFont, fill: axisColor }, "I"));
+      }
+      if (1 >= ymin - 1e-9 && 1 <= ymax + 1e-9) {
+        gIJ.appendChild(el("circle", { cx: axY, cy: Y(1), r: rPt }));
+        gIJ.appendChild(el("text", { x: axY + 10 * scaleFont, y: Y(1) + 4 * scaleFont,
+          "text-anchor": "start", "font-style": "italic",
+          "font-size": (baseFont + 3) * scaleFont, fill: axisColor }, "J"));
+      }
+      svg.appendChild(gIJ);
     }
 
     // Éventuelle extension visuelle des axes vers l'extérieur du cadre
@@ -660,10 +705,122 @@
     if (e.key === "Escape" && document.body.classList.contains("projector")) toggleProjector(false);
   });
 
+  function markCustom() {
+    document.getElementById("profile").value = "perso";
+  }
+  function onControl() {
+    markCustom();
+    saveSettings();
+    build();
+  }
   ids.forEach(function (id) {
-    els[id].addEventListener("input", build);
-    els[id].addEventListener("change", build);
+    els[id].addEventListener("input", onControl);
+    els[id].addEventListener("change", onControl);
   });
+
+  // ---------- Profils prédéfinis ----------
+  var PROFILES = {
+    fonctions:  { xmin:-4, xmax:4, ymin:-3, ymax:3, unitX:1, unitY:1, subX:1, subY:1,
+                  ortho:false, showGridMajor:true, showGridMinor:false, showTicks:true,
+                  showLabels:true, arrows:true, showOIJ:false, showFrame:false },
+    geometrie:  { xmin:-5, xmax:5, ymin:-5, ymax:5, unitX:1, unitY:1, subX:1, subY:1,
+                  ortho:true, showGridMajor:true, showGridMinor:false, showTicks:true,
+                  showLabels:true, arrows:true, showOIJ:true, showFrame:false },
+    millimetre: { xmin:-10, xmax:10, ymin:-7, ymax:7, unitX:1, unitY:1, subX:10, subY:10,
+                  ortho:false, showGridMajor:true, showGridMinor:true, showTicks:false,
+                  showLabels:false, arrows:false, showOIJ:false, showFrame:true },
+    cahier:     { xmin:-8, xmax:8, ymin:-6, ymax:6, unitX:1, unitY:1, subX:5, subY:5,
+                  ortho:false, showGridMajor:true, showGridMinor:true, showTicks:false,
+                  showLabels:false, arrows:false, showOIJ:false, showFrame:false },
+    recherche:  { xmin:-5, xmax:5, ymin:-4, ymax:4, unitX:1, unitY:1, subX:1, subY:1,
+                  ortho:true, showGridMajor:true, showGridMinor:false, showTicks:false,
+                  showLabels:true, arrows:true, showOIJ:false, showFrame:false }
+  };
+  document.getElementById("profile").addEventListener("change", function () {
+    var prof = PROFILES[this.value];
+    if (!prof) return;
+    for (var key in prof) {
+      if (!els[key]) continue;
+      if (els[key].type === "checkbox") els[key].checked = prof[key];
+      else els[key].value = prof[key];
+    }
+    sizeX.value = 100; sizeY.value = 100;
+    sizeXVal.textContent = "100 %"; sizeYVal.textContent = "100 %";
+    saveSettings();
+    build();
+  });
+
+  // ---------- Sauvegarde des réglages ----------
+  function saveSettings() {
+    try {
+      ids.forEach(function (id) {
+        var e = els[id];
+        window.localStorage.setItem("reperes." + id, e.type === "checkbox" ? e.checked : e.value);
+      });
+      window.localStorage.setItem("reperes.sizeX", sizeX.value);
+      window.localStorage.setItem("reperes.sizeY", sizeY.value);
+    } catch (err) {}
+  }
+  function loadSettings() {
+    try {
+      ids.forEach(function (id) {
+        var v = window.localStorage.getItem("reperes." + id);
+        if (v === null) return;
+        var e = els[id];
+        if (e.type === "checkbox") e.checked = (v === "true");
+        else e.value = v;
+      });
+      var sx = window.localStorage.getItem("reperes.sizeX");
+      var sy = window.localStorage.getItem("reperes.sizeY");
+      if (sx) { sizeX.value = sx; sizeXVal.textContent = sx + " %"; }
+      if (sy) { sizeY.value = sy; sizeYVal.textContent = sy + " %"; }
+    } catch (err) {}
+  }
+
+  // ---------- Export PNG ----------
+  function exportPng() {
+    exporting = true;
+    build();
+    var scale = 2;
+    var w = parseFloat(svg.getAttribute("width")) * scale;
+    var h = parseFloat(svg.getAttribute("height")) * scale;
+    var clone = svg.cloneNode(true);
+    clone.setAttribute("width", w);
+    clone.setAttribute("height", h);
+    clone.setAttribute("xmlns", SVG_NS);
+    var dark = document.body.classList.contains("darkmode");
+    clone.setAttribute("style", "background:" + (dark ? "#111111" : "#ffffff"));
+    var xml = new XMLSerializer().serializeToString(clone);
+    var img = new Image();
+    img.onload = function () {
+      var canvas = document.createElement("canvas");
+      canvas.width = w; canvas.height = h;
+      var ctx = canvas.getContext("2d");
+      ctx.fillStyle = dark ? "#111111" : "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      var a = document.createElement("a");
+      a.download = "reperes.png";
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+      exporting = false;
+      build();
+    };
+    img.onerror = function () {
+      alert("L'export PNG a échoué.");
+      exporting = false;
+      build();
+    };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+  }
+  document.getElementById("btnExportPng").addEventListener("click", exportPng);
+
+  loadSettings();
+  window.addEventListener("resize", function () {
+    if (document.body.classList.contains("projector")) build();
+  });
+
+  build();
   window.addEventListener("resize", function () {
     if (document.body.classList.contains("projector")) build();
   });
