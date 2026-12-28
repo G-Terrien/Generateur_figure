@@ -4,7 +4,7 @@ Générateur de repères cartésiens vides personnalisables, prêts pour l'impre
 
 ## Utilisation
 
-Ouvrir `generateur reperes.html` dans un navigateur (connexion requise uniquement pour l'export PDF, via CDN jsPDF + svg2pdf.js).
+Ouvrir `generateur reperes.html` dans un navigateur : tout fonctionne hors ligne, y compris l'export PDF (bibliothèques embarquées).
 
 ### Fonctionnalités
 
@@ -31,6 +31,12 @@ Le repère est tracé en **SVG** : netteté parfaite au vidéoprojecteur, à l'i
 - Fichier unique `generateur reperes.html` (HTML + CSS + JavaScript intégrés).
 - Si 0 n'appartient pas à l'intervalle d'un axe, celui-ci est placé sur le bord du repère.
 - Export : `jsPDF` + `svg2pdf.js` chargés par CDN ; l'impression navigateur (`Ctrl+P`) est également calibrée via `@media print`.
+
+- **Éléments pré-tracés** : points nommés, droites, segments et polygones via une syntaxe simple (`pt A 2 3`, `dr 1 -2` pour y = x − 2, `seg x₁ y₁ x₂ y₂`, `poly x₁ y₁ …`), virgule décimale acceptée.
+- **Titre / consigne** : texte affiché au-dessus du repère, inclus à l'impression et dans le PDF.
+- **QR code des réglages** : option qui imprime sur la fiche un QR code pointant vers la page avec les réglages encodés dans l'URL (utile si le fichier est hébergé) ; bouton « Copier le lien des réglages ».
+- **Plan complexe** : axes renommés Re / Im (Terminale maths expertes).
+- **Fonctionne hors ligne** : jsPDF, svg2pdf et le générateur QR sont embarqués dans le fichier — plus aucun CDN, l'export PDF fonctionne sans connexion.
 
 ## Charte graphique
 
