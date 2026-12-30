@@ -1,4 +1,4 @@
-# Generateur_figure
+# Générateur de repère (Generateur_figure)
 
 Générateur de repères cartésiens vides personnalisables, prêts pour l'impression PDF et la projection en classe. Application web autonome : un seul fichier HTML, sans serveur.
 
